@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skills-First Resume Reviewer</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PDF.js for local PDF parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Mammoth.js for local Word (.docx) parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .score-ring {
+      transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fade-in {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    textarea::-webkit-scrollbar {
+      width: 6px;
+    }
+    textarea::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    textarea::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    textarea::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation / Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900 tracking-tight">Skills-First Resume Reviewer</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Instant, private feedback notes to help you lead with capabilities and impact.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="sampleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors">
+          <i data-lucide="file-text" class="w-4 h-4"></i>
+          Try with Sample Resume
+        </button>
+        <button id="resetBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          Start Over
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- Message Banner (No alert() used) -->
+    <div id="messageBanner" class="hidden mb-6 rounded-xl p-4 border flex items-start gap-3 fade-in" role="alert">
+      <i id="messageIcon" data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5"></i>
+      <div class="flex-1 text-sm" id="messageText"></div>
+      <button id="closeBannerBtn" type="button" class="text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- INPUT SECTION -->
+    <section id="inputSection" class="space-y-6">
+      <!-- Privacy Pill -->
+      <div class="flex items-center justify-center sm:justify-start">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          100% Private: Runs entirely in your browser. Your resume is never uploaded or stored anywhere.
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+          
+          <!-- Resume Input Column -->
+          <div class="lg:col-span-7 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <label for="resumeText" class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="file-user" class="w-4 h-4 text-indigo-600"></i>
+                Your Resume
+              </label>
+              <input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" class="hidden" />
+            </div>
+
+            <!-- Drag-and-Drop Zone with Loading Indicator -->
+            <div id="dropZone" class="mb-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/30 transition-all p-4 text-center cursor-pointer">
+              <div id="dropZoneIdle" class="flex flex-col sm:flex-row items-center justify-center gap-2.5 text-slate-600">
+                <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-indigo-600 shadow-sm shrink-0">
+                  <i data-lucide="file-up" class="w-4 h-4"></i>
+                </div>
+                <div class="text-xs sm:text-left">
+                  <span class="font-semibold text-slate-800">Drag &amp; drop your resume here</span> or click to browse
+                  <div class="text-[11px] text-slate-400">Supports PDF (.pdf), Word (.docx), and plain text (.txt, .md) — parsed 100% locally.</div>
+                </div>
+              </div>
+              <div id="dropZoneLoading" class="hidden flex items-center justify-center gap-2.5 text-indigo-700 py-1">
+                <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                <span id="dropZoneLoadingText" class="text-xs font-medium">Extracting text locally in your browser...</span>
+              </div>
+            </div>
+
+            <textarea
+              id="resumeText"
+              rows="10"
+              placeholder="Uploaded PDF/Word text will appear here automatically so you can verify it — or paste your resume text directly..."
+              class="w-full flex-1 rounded-xl border border-slate-300 bg-slate-50/50 p-4 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition-all resize-y"
+            ></textarea>
+            <div class="mt-2 flex items-center justify-between text-xs text-slate-400">
+              <span id="fileStatus">Tip: Upload a .pdf or .docx above, or paste directly.</span>
+              <span id="wordCount">0 words</span>
+            </div>
+          </div>
+
+          <!-- Target Job Description Column -->
+          <div class="lg:col-span-5 flex flex-col">
+            <div class="flex items-center justify-between mb-2.5">
+              <label for="jdText" class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="target" class="w-4 h-4 text-emerald-600"></i>
+                Target Job Description
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Optional</span>
+              </label>
+            </div>
+            <textarea
+              id="jdText"
+              rows="13"
+              placeholder="Paste a target job description to check skill-to-role alignment and surface missing keywords..."
+              class="w-full flex-1 rounded-xl border border-slate-300 bg-slate-50/50 p-4 text-sm text-slate-800 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all resize-y"
+            ></textarea>
+            <p class="mt-2 text-xs text-slate-400">
+              Adding a JD unlocks a tailored keyword & skill alignment card inside your feedback notes.
+            </p>
+          </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <i data-lucide="clipboard-list" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+            <span>You'll get structured feedback notes—we won't rewrite or replace your entire resume.</span>
+          </div>
+          <button
+            id="reviewBtn"
+            type="button"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-xl shadow-sm hover:shadow transition-all"
+          >
+            <i data-lucide="search-check" class="w-4 h-4"></i>
+            Review Resume
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTS DASHBOARD -->
+    <section id="resultsSection" class="hidden space-y-6 fade-in">
+      
+      <!-- Top Row: Score Card + Verdict -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col md:flex-row items-center gap-6 md:gap-8">
+        <div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="#e2e8f0" stroke-width="10" />
+            <circle id="scoreRingCircle" class="score-ring" cx="60" cy="60" r="52" fill="none" stroke="#4f46e5" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.725" stroke-dashoffset="326.725" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="scoreValue" class="text-3xl font-extrabold text-slate-900">0</span>
+            <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">/ 100</span>
+          </div>
+        </div>
+        <div class="flex-1 text-center md:text-left">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold mb-2" id="scoreBadge">
+            Skills-First Score
+          </div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-2">Your Feedback Summary</h2>
+          <p id="verdictText" class="text-sm sm:text-base text-slate-600 leading-relaxed mb-4"></p>
+          <!-- Visual Score Bar -->
+          <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+            <div id="scoreBarFill" class="h-full rounded-full transition-all duration-700 ease-out" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1.5 font-medium">
+            <span>Duty-Heavy</span>
+            <span>Balanced</span>
+            <span>Strongly Skills-First</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-Column Audit Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <!-- Card 1: Pedigree vs. Skills Check -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <i data-lucide="scale" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">Pedigree vs. Skills Check</h3>
+          </div>
+          <p id="pedigreeSummary" class="text-sm text-slate-600 mb-4 leading-relaxed"></p>
+          <ul id="pedigreeNotes" class="space-y-2.5 text-sm text-slate-700 flex-1"></ul>
+        </div>
+
+        <!-- Card 2: Top-Third / Summary Audit -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">Top-Third / Summary Audit</h3>
+          </div>
+          <p id="topThirdSummary" class="text-sm text-slate-600 mb-4 leading-relaxed"></p>
+          <ul id="topThirdNotes" class="space-y-2.5 text-sm text-slate-700 flex-1"></ul>
+        </div>
+
+        <!-- Card 3: AI Filter Readiness Checklist -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <i data-lucide="layout-list" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">AI Filter Readiness</h3>
+          </div>
+          <ul id="formattingChecklist" class="space-y-3 text-sm text-slate-700 flex-1"></ul>
+        </div>
+      </div>
+
+      <!-- Job Description Alignment (Conditional) -->
+      <div id="jdAlignmentCard" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+        <div class="flex items-center gap-2.5 mb-4">
+          <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <i data-lucide="git-compare" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Job Description Alignment</h3>
+            <p class="text-xs text-slate-500">Keyword & skill overlap between your resume and your target job description.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4">
+            <h4 class="text-xs font-bold text-emerald-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i> Matched Keywords Found
+            </h4>
+            <div id="matchingSkills" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div class="bg-amber-50/50 border border-amber-100 rounded-xl p-4">
+            <h4 class="text-xs font-bold text-amber-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i> Missing Keywords to Consider
+            </h4>
+            <div id="missingSkills" class="flex flex-wrap gap-2 mb-3"></div>
+            <p id="jdGapNote" class="text-xs text-slate-600 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Before & After Bullet Rewrite Notes -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+        <div class="flex items-center gap-2.5 mb-6">
+          <div class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <i data-lucide="arrow-right-left" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Before & After Bullet Notes</h3>
+            <p class="text-xs text-slate-500">Actual bullets pulled from your resume with suggestions on how to lead with the skill and outcome.</p>
+          </div>
+        </div>
+        <div id="bulletComparisons" class="space-y-5"></div>
+      </div>
+
+      <!-- Back to Input CTA -->
+      <div class="flex justify-center pt-2 pb-6">
+        <button id="editInputsBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl shadow-sm transition-colors">
+          <i data-lucide="pencil" class="w-4 h-4"></i>
+          Edit Resume or Job Description
+        </button>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-5 mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+      <span>Skills-First Resume Reviewer</span>
+      <span>Private &amp; Secure • Zero Data Stored</span>
+    </div>
+  </footer>
+
+  <script>
+    // Initialize Lucide icons
+    lucide.createIcons();
+
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // DOM Elements
+    const resumeTextEl = document.getElementById('resumeText');
+    const jdTextEl = document.getElementById('jdText');
+    const fileUploadEl = document.getElementById('fileUpload');
+    const dropZone = document.getElementById('dropZone');
+    const dropZoneIdle = document.getElementById('dropZoneIdle');
+    const dropZoneLoading = document.getElementById('dropZoneLoading');
+    const dropZoneLoadingText = document.getElementById('dropZoneLoadingText');
+    const fileStatusEl = document.getElementById('fileStatus');
+    const wordCountEl = document.getElementById('wordCount');
+    const sampleBtn = document.getElementById('sampleBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const reviewBtn = document.getElementById('reviewBtn');
+    const editInputsBtn = document.getElementById('editInputsBtn');
+
+    const inputSection = document.getElementById('inputSection');
+    const resultsSection = document.getElementById('resultsSection');
+
+    const messageBanner = document.getElementById('messageBanner');
+    const messageIcon = document.getElementById('messageIcon');
+    const messageText = document.getElementById('messageText');
+    const closeBannerBtn = document.getElementById('closeBannerBtn');
+
+    // UI Helper Functions
+    function showBanner(msg, type = 'info') {
+      messageText.textContent = msg;
+      messageBanner.classList.remove(
+        'hidden',
+        'bg-red-50', 'border-red-200', 'text-red-800',
+        'bg-emerald-50', 'border-emerald-200', 'text-emerald-800',
+        'bg-indigo-50', 'border-indigo-200', 'text-indigo-800'
+      );
+      if (type === 'error') {
+        messageBanner.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+        messageIcon.setAttribute('data-lucide', 'alert-circle');
+      } else if (type === 'success') {
+        messageBanner.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+        messageIcon.setAttribute('data-lucide', 'check-circle-2');
+      } else {
+        messageBanner.classList.add('bg-indigo-50', 'border-indigo-200', 'text-indigo-800');
+        messageIcon.setAttribute('data-lucide', 'info');
+      }
+      lucide.createIcons();
+    }
+
+    function hideBanner() {
+      messageBanner.classList.add('hidden');
+    }
+
+    function showInputs() {
+      resultsSection.classList.add('hidden');
+      inputSection.classList.remove('hidden');
+      resetBtn.classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateWordCount() {
+      const text = resumeTextEl.value.trim();
+      const count = text ? text.split(/\s+/).length : 0;
+      wordCountEl.textContent = `${count} ${count === 1 ? 'word' : 'words'}`;
+    }
+
+    closeBannerBtn.addEventListener('click', hideBanner);
+    resumeTextEl.addEventListener('input', updateWordCount);
+
+    // Sample Resume Loader
+    sampleBtn.addEventListener('click', () => {
+      resumeTextEl.value = `Jordan Taylor
+jordan.taylor@email.com | (555) 234-5678 | Austin, TX
+
+OBJECTIVE
+Hardworking, detail-oriented professional seeking a challenging marketing opportunity at a dynamic company where I can utilize my experience and grow with the team.
+
+EXPERIENCE
+Marketing Coordinator | Acme Corp | 2022 - Present
+- Responsible for managing daily social media posts across LinkedIn and Instagram.
+- Worked with the sales team to send out monthly email newsletters.
+- Helped organize quarterly promotional webinars and events.
+- Maintained tracking spreadsheets for ongoing campaign schedules.
+- Handled vendor invoices and general administrative duties.
+
+EDUCATION
+B.A. in Communications | State University | 2021
+
+SKILLS
+Microsoft Office, Social Media, Email Marketing, Teamwork, Communication, Canva, Excel`;
+
+      jdTextEl.value = `Marketing Specialist
+We are looking for a skills-first Marketing Specialist to own content strategy, lifecycle email campaigns, and webinar execution. Experience with analytics, SEO, campaign tracking, cross-functional collaboration, and HubSpot or Canva is preferred.`;
+
+      fileStatusEl.textContent = 'Loaded sample resume & job description.';
+      updateWordCount();
+      hideBanner();
+      showInputs();
+    });
+
+    // Reset
+    resetBtn.addEventListener('click', () => {
+      resumeTextEl.value = '';
+      jdTextEl.value = '';
+      fileStatusEl.textContent = 'Tip: Upload a .pdf or .docx above, or paste directly.';
+      updateWordCount();
+      showInputs();
+    });
+    editInputsBtn.addEventListener('click', showInputs);
+
+    // Helper: Toggle loading indicator on drop zone
+    function setParsingState(isParsing, label = 'Extracting text locally in your browser...') {
+      dropZoneLoadingText.textContent = label;
+      if (isParsing) {
+        dropZoneIdle.classList.add('hidden');
+        dropZoneLoading.classList.remove('hidden');
+        dropZone.classList.add('border-indigo-400', 'bg-indigo-50/40');
+      } else {
+        dropZoneIdle.classList.remove('hidden');
+        dropZoneLoading.classList.add('hidden');
+        dropZone.classList.remove('border-indigo-400', 'bg-indigo-50/40');
+      }
+    }
+
+    // Extract text from PDF using PDF.js
+    async function extractTextFromPdf(file) {
+      if (!window.pdfjsLib) {
+        throw new Error('PDF parser failed to load. Please refresh the page or paste your resume text.');
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        // Preserve line breaks where vertical position changes meaningfully
+        let lastY = null;
+        let pageText = '';
+        for (const item of content.items) {
+          if (lastY !== null && Math.abs(item.transform[5] - lastY) > 5) {
+            pageText += '\n';
+          } else if (pageText.length > 0 && !pageText.endsWith('\n') && !pageText.endsWith(' ')) {
+            pageText += ' ';
+          }
+          pageText += item.str;
+          lastY = item.transform[5];
+        }
+        fullText += pageText.trim() + '\n\n';
+      }
+
+      return fullText.trim();
+    }
+
+    // Extract text from Word (.docx) using Mammoth.js
+    async function extractTextFromDocx(file) {
+      if (!window.mammoth) {
+        throw new Error('Word parser failed to load. Please refresh the page or paste your resume text.');
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await window.mammoth.extractRawText({ arrayBuffer });
+      return (result.value || '').trim();
+    }
+
+    // Unified file processor (.pdf, .docx, .txt, .md)
+    async function handleResumeFile(file) {
+      if (!file) return;
+      hideBanner();
+
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['pdf', 'docx', 'txt', 'md'].includes(ext)) {
+        showBanner('Unsupported file type. Please upload a .pdf, .docx, .txt, or .md file, or paste your resume text directly.', 'error');
+        fileUploadEl.value = '';
+        return;
+      }
+
+      setParsingState(true, `Reading "${file.name}" locally...`);
+      try {
+        let extracted = '';
+        if (ext === 'pdf') {
+          extracted = await extractTextFromPdf(file);
+        } else if (ext === 'docx') {
+          extracted = await extractTextFromDocx(file);
+        } else {
+          extracted = (await file.text()).trim();
+        }
+
+        if (!extracted) {
+          throw new Error('No readable text found in that file. If it is a scanned image PDF, please copy and paste your text instead.');
+        }
+
+        resumeTextEl.value = extracted;
+        updateWordCount();
+        fileStatusEl.textContent = `Loaded & extracted: ${file.name}`;
+        showBanner(`Successfully extracted text from "${file.name}". Verify it below and click Review Resume!`, 'success');
+      } catch (err) {
+        showBanner(err.message || 'Could not extract text from that file. Please try pasting your resume text.', 'error');
+      } finally {
+        setParsingState(false);
+        fileUploadEl.value = '';
+      }
+    }
+
+    // File Picker Event
+    fileUploadEl.addEventListener('change', (e) => {
+      handleResumeFile(e.target.files?.[0]);
+    });
+
+    // Drag & Drop Zone Events
+    dropZone.addEventListener('click', () => fileUploadEl.click());
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-indigo-500', 'bg-indigo-50/50');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleResumeFile(file);
+    });
+
+    // =========================================================================
+    // SKILLS-FIRST ANALYSIS ENGINE (RUNS LOCALLY IN BROWSER)
+    // =========================================================================
+
+    const WEAK_OPENERS = [
+      'responsible for',
+      'duties included',
+      'worked with',
+      'worked on',
+      'helped ',
+      'assisted ',
+      'tasked with',
+      'handled ',
+      'in charge of',
+      'served as',
+      'participated in',
+      'supported ',
+      'maintained '
+    ];
+
+    const STRONG_ACTION_VERBS = [
+      'built', 'launched', 'led', 'designed', 'created', 'increased', 'reduced',
+      'improved', 'automated', 'developed', 'analyzed', 'generated', 'delivered',
+      'streamlined', 'implemented', 'optimized', 'drove', 'spearheaded', 'negotiated',
+      'transformed', 'scaled', 'managed', 'coordinated', 'executed', 'produced'
+    ];
+
+    const GENERIC_OBJECTIVE_WORDS = [
+      'seeking a challenging', 'hardworking', 'dynamic company', 'utilize my experience',
+      'growth opportunity', 'team player', 'go-getter', 'detail-oriented professional'
+    ];
+
+    const STOP_WORDS = new Set([
+      'a','an','the','and','or','but','if','then','else','when','at','by','for','with',
+      'about','against','between','into','through','during','before','after','above',
+      'below','to','from','up','down','in','out','on','off','over','under','again',
+      'further','once','here','there','all','any','both','each','few','more','most',
+      'other','some','such','no','nor','not','only','own','same','so','than','too',
+      'very','s','t','can','will','just','don','should','now','we','are','you','your',
+      'our','they','their','this','that','these','those','have','has','had','be','been',
+      'being','is','am','was','were','do','does','did','as','of','it','its','who','what',
+      'which','key','skills','experience','responsibilities','looking','ideal','candidate',
+      'ability','strong','including','such','years','plus','preferred','required','work',
+      'team','role','position','company','using','across','within','high','new','well'
+    ]);
+
+    function analyzeResume(resumeText, jdText) {
+      const lower = resumeText.toLowerCase();
+      const lines = resumeText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      // Extract bullet lines
+      const bulletLines = lines.filter(l => /^[-•*–—]\s+/.test(l)).map(l => l.replace(/^[-•*–—]\s+/, '').trim());
+      // Fallback: if no bullet markers, look for medium-length action sentences
+      const candidateLines = bulletLines.length >= 2
+        ? bulletLines
+        : lines.filter(l => l.length > 35 && l.length < 220 && !l.includes('@'));
+
+      // Check weak vs strong openers
+      const weakBullets = [];
+      let strongVerbCount = 0;
+      let metricBulletCount = 0;
+
+      candidateLines.forEach(line => {
+        const lineLower = line.toLowerCase();
+        const matchedWeak = WEAK_OPENERS.find(w => lineLower.startsWith(w) || lineLower.includes(w));
+        const hasMetric = /\d+%|\$\d+|\d+\+|\b\d+\s*(hours|hrs|days|weeks|months|clients|users|leads|projects|people|team|campaigns|events)/i.test(line);
+        const startsStrong = STRONG_ACTION_VERBS.some(v => lineLower.startsWith(v));
+
+        if (hasMetric) metricBulletCount++;
+        if (startsStrong) strongVerbCount++;
+        if (matchedWeak) {
+          weakBullets.push({ text: line, trigger: matchedWeak.trim() });
+        }
+      });
+
+      // Check Top Third / Summary
+      const topChunk = lines.slice(0, Math.min(8, lines.length)).join(' ').toLowerCase();
+      const hasObjective = /\bobjective\b/.test(topChunk);
+      const hasSummary = /\b(summary|profile|about|skills highlight|core competencies)\b/.test(topChunk);
+      const hasGenericObjectivePhrase = GENERIC_OBJECTIVE_WORDS.some(w => topChunk.includes(w));
+
+      // Check Contact Info
+      const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(resumeText);
+      const hasPhone = /(\+?\d{1,2}\s?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(resumeText);
+
+      // Check Section Headers
+      const hasExperienceHeader = /\b(experience|employment|work history|career history)\b/i.test(resumeText);
+      const hasSkillsHeader = /\b(skills|core competencies|technical skills|tools|capabilities)\b/i.test(resumeText);
+      const hasEducationHeader = /\b(education|certifications|training|credentials)\b/i.test(resumeText);
+
+      // Check for potential column/table formatting issues (lots of tabs or pipes)
+      const tabHeavyLines = lines.filter(l => (l.match(/\t/g) || []).length >= 2).length;
+      const cleanSingleColumn = tabHeavyLines < 3;
+
+      // Check Skills grouping
+      const skillsSectionIdx = lines.findIndex(l => /^(skills|core competencies|technical skills)/i.test(l));
+      const hasGroupedSkills = skillsSectionIdx !== -1 && (
+        lines.slice(skillsSectionIdx + 1, skillsSectionIdx + 6).some(l => l.includes(':'))
+      );
+
+      // Calculate Score (0-100)
+      let score = 45;
+      // Reward metrics
+      score += Math.min(20, metricBulletCount * 6);
+      // Reward strong verbs
+      score += Math.min(12, strongVerbCount * 3);
+      // Penalize weak duty-heavy openers
+      score -= Math.min(18, weakBullets.length * 4);
+      // Summary vs Objective
+      if (hasSummary && !hasGenericObjectivePhrase) score += 8;
+      if (hasObjective || hasGenericObjectivePhrase) score -= 6;
+      // Structure & contact
+      if (hasEmail && hasPhone) score += 5;
+      if (hasSkillsHeader) score += 5;
+      if (hasGroupedSkills) score += 5;
+      if (hasExperienceHeader) score += 4;
+      if (cleanSingleColumn) score += 3;
+
+      score = Math.max(15, Math.min(98, Math.round(score)));
+
+      // Verdict
+      let verdict = '';
+      if (score >= 78) {
+        verdict = 'Your resume already sends a strong skills-first signal! A few targeted tweaks to highlight measurable outcomes and keyword alignment will make it even sharper.';
+      } else if (score >= 55) {
+        verdict = 'You have a solid foundation, with clear structure and relevant experience. Shifting a few duty-focused bullets to lead with your skills and measurable results will help you stand out faster.';
+      } else {
+        verdict = 'Right now, your resume leans heavily on job duties and traditional phrasing. By refreshing your top summary and reframing bullets around what you built or improved, recruiters will spot your value in seconds.';
+      }
+
+      // 1. Pedigree vs. Skills Notes
+      const pedigreeNotes = [];
+      if (weakBullets.length > 0) {
+        pedigreeNotes.push(`Found ${weakBullets.length} bullet${weakBullets.length === 1 ? '' : 's'} using duty-heavy phrasing like "${weakBullets[0].trigger}" instead of leading with a skill or outcome.`);
+      } else {
+        pedigreeNotes.push('Good job avoiding passive phrases like "Responsible for" or "Duties included."');
+      }
+
+      if (metricBulletCount === 0) {
+        pedigreeNotes.push('No measurable outcomes (numbers, %, $, or time saved) were detected. Adding even 2–3 metrics proves the impact of your skills.');
+      } else {
+        pedigreeNotes.push(`Detected ${metricBulletCount} line${metricBulletCount === 1 ? '' : 's'} with measurable numbers—keep weaving metrics into your core skills.`);
+      }
+
+      if (/\b(senior|junior|assistant|coordinator|manager|director)\b/i.test(lower) && metricBulletCount < 2) {
+        pedigreeNotes.push('Make sure your bullets prove what you can do rather than relying on your past job title to speak for you.');
+      }
+
+      const pedigreeSummary = weakBullets.length > 0
+        ? 'Some sections describe what you were assigned to do rather than the capabilities you applied.'
+        : 'Your experience mostly highlights active contributions—keep anchoring them in concrete results.';
+
+      // 2. Top-Third / Summary Audit
+      const topThirdNotes = [];
+      let topThirdSummary = '';
+      if (hasObjective || hasGenericObjectivePhrase) {
+        topThirdSummary = 'The top third uses traditional "Objective" phrasing that focuses on what you want rather than what you bring.';
+        topThirdNotes.push('Replace "Objective" with a 2–3 line Skills Summary highlighting your top 3 capabilities and proof of impact.');
+        topThirdNotes.push('Remove generic filler like "seeking a challenging opportunity" or "hardworking professional."');
+      } else if (hasSummary) {
+        topThirdSummary = 'You have a dedicated summary area at the top—great for the 10-second recruiter scan.';
+        topThirdNotes.push('Double-check that your very first sentence names your core skill set and the type of problems you solve.');
+      } else {
+        topThirdSummary = 'No dedicated Skills Summary was detected at the top of the page.';
+        topThirdNotes.push('Add a brief 2–3 line summary right below your contact info so hiring managers immediately see your strengths.');
+      }
+
+      // 3. AI Filter Readiness Checklist
+      const formattingChecklist = [
+        {
+          label: 'Single-Column Clean Layout',
+          status: cleanSingleColumn ? 'pass' : 'improve',
+          note: cleanSingleColumn
+            ? 'Looks clean and linear—easy for automated screening filters to read.'
+            : 'Detected heavy tab spacing. Avoid multi-column tables or text boxes.'
+        },
+        {
+          label: 'Contact Information Present',
+          status: (hasEmail && hasPhone) ? 'pass' : 'improve',
+          note: (hasEmail && hasPhone)
+            ? 'Both email and phone number are easy to find at the top.'
+            : 'Make sure both an email address and phone number are included at the top.'
+        },
+        {
+          label: 'Clear Section Headers',
+          status: (hasExperienceHeader && hasSkillsHeader && hasEducationHeader) ? 'pass' : 'improve',
+          note: (hasExperienceHeader && hasSkillsHeader && hasEducationHeader)
+            ? 'Standard headers (Experience, Skills, Education) detected.'
+            : 'Use clear, standard headers like "Experience", "Skills", and "Education".'
+        },
+        {
+          label: 'Grouped Skills Section',
+          status: hasGroupedSkills ? 'pass' : 'improve',
+          note: hasGroupedSkills
+            ? 'Nice! Your skills appear grouped by category for quick scanning.'
+            : 'Group your skills into categories (e.g., "Tools & Tech:", "Strategy & Ops:") instead of one long list.'
+        }
+      ];
+
+      // 4. Before & After Bullet Rewrite Notes
+      const bulletsToShow = weakBullets.length > 0
+        ? weakBullets.slice(0, 3)
+        : candidateLines.slice(0, 2).map(text => ({ text, trigger: '' }));
+
+      const bulletComparisons = bulletsToShow.map(item => buildBulletSuggestion(item.text, item.trigger));
+
+      // 5. Optional JD Alignment
+      let jdAlignment = { provided: false, matchingSkills: [], missingSkills: [], note: '' };
+      if (jdText.trim().length > 20) {
+        const jdKeywords = extractKeywords(jdText);
+        const matchingSkills = [];
+        const missingSkills = [];
+
+        jdKeywords.forEach(kw => {
+          const regex = new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+          if (regex.test(resumeText)) {
+            matchingSkills.push(kw);
+          } else {
+            missingSkills.push(kw);
+          }
+        });
+
+        jdAlignment = {
+          provided: true,
+          matchingSkills: matchingSkills.slice(0, 12),
+          missingSkills: missingSkills.slice(0, 10),
+          note: missingSkills.length > 0
+            ? 'Consider weaving the most relevant missing keywords naturally into your Skills section or experience bullets (only if you genuinely have that skill).'
+            : 'Strong keyword alignment! Your resume already mirrors the core language from the target job description.'
+        };
+      }
+
+      return {
+        score,
+        verdict,
+        pedigreeCheck: { summary: pedigreeSummary, notes: pedigreeNotes },
+        topThirdAudit: { summary: topThirdSummary, notes: topThirdNotes },
+        formattingChecklist,
+        bulletComparisons,
+        jdAlignment
+      };
+    }
+
+    // Generate tailored reframing notes for an actual bullet
+    function buildBulletSuggestion(original, trigger) {
+      const cleaned = original.replace(/\.$/, '').trim();
+      const lower = cleaned.toLowerCase();
+
+      if (lower.includes('social media')) {
+        return {
+          original: cleaned,
+          skillsFirst: 'Executed daily social media content strategy across [platforms], growing audience engagement by [X%] and driving [Y] qualified web visits.',
+          whyItWorks: 'Replaces a passive duty ("managing/posting") with the specific capability (content strategy) and leaves space for your real growth metric.'
+        };
+      }
+      if (lower.includes('email') || lower.includes('newsletter')) {
+        return {
+          original: cleaned,
+          skillsFirst: 'Partnered cross-functionally with Sales to design and launch segmented email campaigns, achieving a [X%] open rate and supporting [Y] leads.',
+          whyItWorks: 'Highlights cross-functional collaboration and lifecycle email execution instead of just "worked with the team."'
+        };
+      }
+      if (lower.includes('event') || lower.includes('webinar')) {
+        return {
+          original: cleaned,
+          skillsFirst: 'Planned and coordinated quarterly promotional webinars and events for [X+] attendees, improving post-event engagement by [Y%].',
+          whyItWorks: 'Swaps "helped organize" for active project ownership and prompts you to add audience scale.'
+        };
+      }
+      if (lower.includes('vendor') || lower.includes('invoice')) {
+        return {
+          original: cleaned,
+          skillsFirst: 'Managed [X] vendor partnerships and streamlined invoice processing, reducing turnaround time by [Y%] and keeping spend within budget.',
+          whyItWorks: 'Shows operational and budget-management skills instead of listing a routine administrative task.'
+        };
+      }
+      if (lower.includes('spreadsheet') || lower.includes('tracking')) {
+        return {
+          original: cleaned,
+          skillsFirst: 'Built and maintained campaign tracking dashboards in Excel/Sheets to improve schedule visibility and hit [X%] on-time delivery.',
+          whyItWorks: 'Turns "maintained spreadsheets" into a transferable data-organization and project-tracking capability.'
+        };
+      }
+      if (lower.includes('blog') || lower.includes('copy') || lower.includes('wrote')) {
+        return {
+          original: cleaned,
+          skillsFirst: 'Authored [X+] SEO-friendly blog posts and website copy that increased organic traffic by [Y%] and strengthened brand voice.',
+          whyItWorks: 'Leads with measurable content creation output and ties writing skills directly to a business outcome.'
+        };
+      }
+
+      // General template for any other bullet
+      const stripped = trigger
+        ? cleaned.replace(new RegExp(`^${trigger}\\s+`, 'i'), '')
+        : cleaned;
+      return {
+        original: cleaned,
+        skillsFirst: `Applied [key skill/tool] to ${stripped.charAt(0).toLowerCase() + stripped.slice(1)}, resulting in [measurable outcome, e.g., X% faster / $Y saved].`,
+        whyItWorks: trigger
+          ? `Removes the duty-heavy opener ("${trigger}") and prompts you to lead with the capability you used plus the result.`
+          : 'Keeps your original work intact while adding a clear prompt to tie the action to a measurable result.'
+      };
+    }
+
+    // Extract meaningful single & notable terms from a Job Description
+    function extractKeywords(text) {
+      const cleaned = text.replace(/[^a-zA-Z0-9+#/\s-]/g, ' ');
+      const words = cleaned.split(/\s+/).filter(w => w.length >= 3);
+      const freq = new Map();
+
+      words.forEach(w => {
+        const lw = w.toLowerCase();
+        if (STOP_WORDS.has(lw) || /^\d+$/.test(lw)) return;
+        freq.set(lw, (freq.get(lw) || 0) + 1);
+      });
+
+      // Return top unique terms sorted by frequency
+      return Array.from(freq.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 18)
+        .map(([word]) => word);
+    }
+
+    // Escape HTML
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    // Handle Review Click
+    reviewBtn.addEventListener('click', () => {
+      const resumeText = resumeTextEl.value.trim();
+      const jdText = jdTextEl.value.trim();
+
+      if (resumeText.length < 30) {
+        showBanner('Please paste or upload your resume (at least a few sentences) before reviewing.', 'error');
+        return;
+      }
+
+      hideBanner();
+      const data = analyzeResume(resumeText, jdText);
+      renderResults(data);
+    });
+
+    // Render Results Dashboard
+    function renderResults(data) {
+      inputSection.classList.add('hidden');
+      resultsSection.classList.remove('hidden');
+      resetBtn.classList.remove('hidden');
+
+      const score = data.score;
+      document.getElementById('scoreValue').textContent = score;
+      const circumference = 2 * Math.PI * 52;
+      const offset = circumference - (score / 100) * circumference;
+      const ringCircle = document.getElementById('scoreRingCircle');
+      const scoreBadge = document.getElementById('scoreBadge');
+      const scoreBarFill = document.getElementById('scoreBarFill');
+
+      let color = '#4f46e5';
+      if (score >= 78) {
+        color = '#10b981';
+        scoreBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold mb-2 bg-emerald-50 text-emerald-700 border border-emerald-200';
+        scoreBadge.textContent = 'Strong Skills-First Signal';
+        scoreBarFill.className = 'h-full rounded-full transition-all duration-700 ease-out bg-emerald-500';
+      } else if (score >= 55) {
+        color = '#4f46e5';
+        scoreBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold mb-2 bg-indigo-50 text-indigo-700 border border-indigo-200';
+        scoreBadge.textContent = 'Good Foundation • Room to Pivot';
+        scoreBarFill.className = 'h-full rounded-full transition-all duration-700 ease-out bg-indigo-600';
+      } else {
+        color = '#f59e0b';
+        scoreBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold mb-2 bg-amber-50 text-amber-700 border border-amber-200';
+        scoreBadge.textContent = 'Opportunity to Lead with Skills';
+        scoreBarFill.className = 'h-full rounded-full transition-all duration-700 ease-out bg-amber-500';
+      }
+
+      ringCircle.setAttribute('stroke', color);
+      requestAnimationFrame(() => {
+        ringCircle.style.strokeDashoffset = offset;
+        scoreBarFill.style.width = `${score}%`;
+      });
+
+      document.getElementById('verdictText').textContent = data.verdict;
+
+      // Pedigree vs Skills
+      document.getElementById('pedigreeSummary').textContent = data.pedigreeCheck.summary;
+      document.getElementById('pedigreeNotes').innerHTML = data.pedigreeCheck.notes.map(note => `
+        <li class="flex items-start gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 shrink-0"></span>
+          <span>${escapeHtml(note)}</span>
+        </li>
+      `).join('');
+
+      // Top-Third Audit
+      document.getElementById('topThirdSummary').textContent = data.topThirdAudit.summary;
+      document.getElementById('topThirdNotes').innerHTML = data.topThirdAudit.notes.map(note => `
+        <li class="flex items-start gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-2 shrink-0"></span>
+          <span>${escapeHtml(note)}</span>
+        </li>
+      `).join('');
+
+      // AI Filter Readiness Checklist
+      document.getElementById('formattingChecklist').innerHTML = data.formattingChecklist.map(item => {
+        const isPass = item.status === 'pass';
+        return `
+          <li class="flex items-start gap-2.5">
+            <i data-lucide="${isPass ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4 mt-0.5 shrink-0 ${isPass ? 'text-emerald-500' : 'text-amber-500'}"></i>
+            <div>
+              <div class="font-semibold text-slate-800 text-xs sm:text-sm">${escapeHtml(item.label)}</div>
+              <div class="text-xs text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(item.note)}</div>
+            </div>
+          </li>
+        `;
+      }).join('');
+
+      // JD Alignment Card
+      const jdCard = document.getElementById('jdAlignmentCard');
+      if (data.jdAlignment.provided) {
+        jdCard.classList.remove('hidden');
+        document.getElementById('matchingSkills').innerHTML = data.jdAlignment.matchingSkills.length
+          ? data.jdAlignment.matchingSkills.map(s => `<span class="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 text-xs font-medium">${escapeHtml(s)}</span>`).join('')
+          : '<span class="text-xs text-slate-500">No direct keyword matches detected yet.</span>';
+
+        document.getElementById('missingSkills').innerHTML = data.jdAlignment.missingSkills.length
+          ? data.jdAlignment.missingSkills.map(s => `<span class="px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 text-xs font-medium">${escapeHtml(s)}</span>`).join('')
+          : '<span class="text-xs text-slate-500">Great coverage! No major keyword gaps found.</span>';
+
+        document.getElementById('jdGapNote').textContent = data.jdAlignment.note;
+      } else {
+        jdCard.classList.add('hidden');
+      }
+
+      // Before & After Bullet Comparisons
+      document.getElementById('bulletComparisons').innerHTML = data.bulletComparisons.length
+        ? data.bulletComparisons.map((b, idx) => `
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50/40">
+            <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+              <div class="p-4 sm:p-5 bg-white">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Original Bullet ${idx + 1}</div>
+                <p class="text-sm text-slate-600 leading-relaxed">"${escapeHtml(b.original)}"</p>
+              </div>
+              <div class="p-4 sm:p-5 bg-indigo-50/40">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-2 flex items-center gap-1">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i> Skills-First Reframe
+                </div>
+                <p class="text-sm font-medium text-slate-900 leading-relaxed">"${escapeHtml(b.skillsFirst)}"</p>
+              </div>
+            </div>
+            <div class="px-4 sm:px-5 py-3 bg-slate-100/70 border-t border-slate-200 text-xs text-slate-600 flex items-start gap-2">
+              <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5"></i>
+              <span><strong class="text-slate-700">Why this works:</strong> ${escapeHtml(b.whyItWorks)}</span>
+            </div>
+          </div>
+        `).join('')
+        : '<p class="text-sm text-slate-500">Add bullet points (starting with `-` or `•`) under your experience section to get targeted Before & After reframing notes.</p>';
+
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
